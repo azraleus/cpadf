@@ -23,15 +23,15 @@ copy_adf () {
   sudo cp $1 /mnt/amiga$2
   sudo umount /mnt/amiga$2
   echo "Syncing ADF to pendrive"
-  cp /tmp/adf/blank$2.adf $share/
+  cp /tmp/adf/blank$2.adf /media/$USER/$share_id/
   sudo rm /tmp/adf/blank$2.adf
 }
 
 main () {
   echo "Cleaning pendrive..."
-  if [[ -f $share/blank* ]]
+  if [[ -f /media/$USER/$share_id/blank* ]]
   then
-    sudo rm $share/blank*
+    sudo rm /media/$USER/$share_id/blank*
   fi
   sudo mkdir -p /tmp/split
   umount_all_adfs
@@ -51,22 +51,32 @@ main () {
     done
     sudo rm /tmp/split/*
   fi
-  sudo umount $share
+  sudo umount /media/$USER/$share_id/
 }
 
+platform=$(uname -a | awk '{print $1}')
 script_dir=$(dirname "$0")
+share_linux=$(mount | grep vfat | grep -v efi | awk '{print $3}')
+share_darwin=$(mount | grep msdos | awk -F\( {'print $1'} | awk '{ for (i=3; i<=NF; i++) print $i }')
 if [ $# -ne 1 ]
   then
     echo "No or too many arguments.."
 else
-  share=$(mount | grep vfat | grep -v efi | awk {'print $3'})
-  echo "Pendrive mountpoint: "$share
+  if [ $platform == "Darwin" ]; then
+    share=$share_darwin
+    share_id=$(echo $share | awk -F"/" '{print $1}')
+  else
+    share=$share_linux
+    share_id=$(echo $share | awk -F"/" '{print $4}')
+  fi
+  echo "share: "$share
+  echo "share id: "$share_id
   if [ -z "$share" ]; 
   then 
     echo "Can't detect vfat FS. Exiting.."; 
-  else 
-    share_id=$(echo $share | awk -F"/" '{print $NF}')
-    read -r -p "Is it your USB drive [Y/n]? "$share" : " input
+  else
+    echo -n "Is this your USB drive [Y/n]? "$share": "
+    read input
     case $input in
           [yY][eE][sS]|[yY])
                 main $1 $share_id $script_dir
